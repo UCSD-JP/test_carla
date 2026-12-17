@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2937">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker></defs>
+  <rect width="1000" height="330" fill="#ffffff"/>
+  <rect x="300" y="15" width="400" height="58" rx="10" fill="#eef0f3" stroke="#6b7280"/>
+  <text x="500" y="39" text-anchor="middle" font-weight="bold" font-family="Menlo, Consolas, monospace">run/go_template.sh</text>
+  <text x="500" y="60" text-anchor="middle" font-size="12.5">SPEC = name:nr:L:K:kind · L = U | D | C</text>
+  <line x1="500" y1="75" x2="500" y2="117" stroke="#374151" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="512" y="96" font-size="12.5">ORDER = UE2 | E2 | CE2 (1P3R | 2P2R | 4(P+R)), one SPEC at a time</text>
+  <rect x="300" y="120" width="400" height="52" rx="10" fill="#eef0f3" stroke="#6b7280"/>
+  <text x="500" y="143" text-anchor="middle" font-weight="bold" font-family="Menlo, Consolas, monospace">sgl/scripts/cbat_w3.sh</text>
+  <text x="500" y="162" text-anchor="middle" font-size="12.5">run driver (generated from cbat_e.sh by mk_cbat_w2/w3.py)</text>
+  <line x1="500" y1="174" x2="500" y2="200" stroke="#374151" stroke-width="1.8"/>
+  <line x1="108" y1="200" x2="500" y2="200" stroke="#374151" stroke-width="1.8"/>
+  <g font-size="12.5" text-anchor="middle">
+    <line x1="108" y1="200" x2="108" y2="216" stroke="#374151" stroke-width="1.8" marker-end="url(#a)"/>
+    <rect x="20" y="219" width="176" height="80" rx="10" fill="#dbe8fb" stroke="#2f6fd0"/>
+    <text x="108" y="242" font-weight="bold" font-size="14">1  srv_on</text><text x="108" y="262">start one policy server</text><text x="108" y="279">per P GPU, wait "ready"</text>
+    
+    <rect x="216" y="219" width="176" height="80" rx="10" fill="#eef0f3" stroke="#6b7280"/>
+    <text x="304" y="242" font-weight="bold" font-size="14">2  lay_e</text><text x="304" y="262">worker i → (policy GPU,</text><text x="304" y="279">render GPU)</text>
+    
+    <rect x="412" y="219" width="176" height="80" rx="10" fill="#eef0f3" stroke="#6b7280"/>
+    <text x="500" y="242" font-weight="bold" font-size="14">3  gate_wait</text><text x="500" y="262">previous worker on that</text><text x="500" y="279">render GPU set up (≤ 240 s)</text>
+    
+    <rect x="608" y="219" width="176" height="80" rx="10" fill="#fde7d4" stroke="#d9752b"/>
+    <text x="696" y="242" font-weight="bold" font-size="14">4  launch</text><text x="696" y="262">start the evaluator;</text><text x="696" y="279">it starts its CARLA</text>
+    
+    <rect x="804" y="219" width="176" height="80" rx="10" fill="#eef0f3" stroke="#6b7280"/>
+    <text x="892" y="242" font-weight="bold" font-size="14">5  q_run</text><text x="892" y="262">watch the 220-route queue,</text><text x="892" y="279">restart dead workers</text>
+  <line x1="196" y1="259" x2="214" y2="259" stroke="#374151" stroke-width="1.8" marker-end="url(#a)"/><line x1="392" y1="259" x2="410" y2="259" stroke="#374151" stroke-width="1.8" marker-end="url(#a)"/><line x1="588" y1="259" x2="606" y2="259" stroke="#374151" stroke-width="1.8" marker-end="url(#a)"/><line x1="784" y1="259" x2="802" y2="259" stroke="#374151" stroke-width="1.8" marker-end="url(#a)"/></g>
+  <text x="20" y="322" font-size="12" fill="#6b7280">Steps 3–4 repeat for each of the K workers. Alongside: nvidia-smi dmon, gpuq.csv, sampler.py (CPU), pidstat (servers).</text>
+</svg>
