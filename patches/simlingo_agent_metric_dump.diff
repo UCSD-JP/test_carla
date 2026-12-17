@@ -1,0 +1,26 @@
+diff --git a/team_code/agent_simlingo.py b/team_code/agent_simlingo.py
+index 4675d47..326576e 100644
+--- a/team_code/agent_simlingo.py
++++ b/team_code/agent_simlingo.py
+@@ -791,7 +791,10 @@ class LingoAgent(autonomous_agent.AutonomousAgent):
+             
+         metric_info = self.get_metric_info()
+         self.metric_info[self.step] = metric_info
+-        if self.save_path_metric is not None and self.step % 1 == 0:
++        # jp 12-15: the whole metric_info dict was rewritten every step (cost grows with the step count: ~22 ms below step
++        # 1,000, ~300 ms at step 7,000 in the 12-15 runs); it is now written once when the route ends (destroy), same content.
++        # B2D_METRIC_EVERY_STEP=1 restores the per-step rewrite.
++        if self.save_path_metric is not None and os.environ.get('B2D_METRIC_EVERY_STEP') == '1':
+                 # metric info
+                 outfile = open(f"{self.save_path_metric}/metric_info.json", 'w')
+                 json.dump(self.metric_info, outfile, indent=4)
+@@ -861,6 +864,9 @@ class LingoAgent(autonomous_agent.AutonomousAgent):
+         The leaderboard client doesn't properly clear up the agent after the route finishes so we need to do it here.
+         Also writes logging files to disk.
+         """
++        if getattr(self, 'save_path_metric', None) is not None and getattr(self, 'metric_info', None):
++            with open(f"{self.save_path_metric}/metric_info.json", 'w') as outfile:
++                json.dump(self.metric_info, outfile, indent=4)
+ 
+         del self.model
+         del self.config

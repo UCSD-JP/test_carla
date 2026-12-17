@@ -1,0 +1,25 @@
+# The clone is the b2d root. Everything below is third-party code, binaries, weights, environments or run output.
+/carla0915/
+/carla0915_p1/
+/carla_gdb3/PythonAPI
+/simlingo/
+/Bench2Drive/
+/lead151/
+/dl/
+/ckpt/
+/hf/
+/tmp/
+/results/
+/queue220/
+/sgl/logs/
+/sgl/qwen2_simlingo_merged/
+/sgl/qwen2_simlingo_merged_fp32/
+/run/inst/
+/run/pyshim/
+/run/routes/
+/run/*.out
+/run/*.log
+/run/esock_*
+/run/bsock_*
+__pycache__/
+*.pyc
