@@ -15,8 +15,8 @@
 
 | Kind | What it runs | Result | Time |
 |---|---|---|---|
-| `cut` | the queue, stopped 660 s after the last worker launch | ticks/s in the interval where every worker has started and none has ended (`run/cut_sum.py`) | about 20 min |
-| `full` | the queue to its end | makespan (first launch → last route cleanup), Driving Score | about 2–3.5 h at 24 workers |
+| `cut` | the queue, stopped 660 s after the last worker launch | ticks/s in the interval where every worker has started and none has ended (`run/cut_sum.py`) | 25–35 min (gated start-up of 16–24 workers takes 9–22 min, then 660 s, then teardown) |
+| `full` | the queue to its end | makespan (first launch → last route cleanup), Driving Score | about 2–3.5 h at 24 workers; `go_template.sh` stops it `QFULL` s (default 13,500) after the last launch |
 
 A cut run ends with `status=FAILED_TIMEOUT` in `driver.log`; that is by design. Its ticks/s is a system-level number: the
 interval contains route loads, and the routes each worker happens to drive differ between runs.

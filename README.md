@@ -36,4 +36,4 @@ R = a GPU that runs CARLA rendering.
 
 No third-party code, binaries, weights or route files: CARLA, the SimLingo and Bench2Drive checkouts (Bench2Drive is
 CC BY-NC-ND), model checkpoints, the SGLang package, result directories. `docs/SETUP.md` lists where each comes from;
-`setup/build_local.sh` rebuilds our patched copies from them and checks them against md5 values of the copies we measured with.
+`setup/build_local.sh` rebuilds our patched copies from them and prints their md5 next to the values of the copies we measured with (compare by eye; a mismatch does not stop the script).

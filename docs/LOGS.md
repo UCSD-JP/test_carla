@@ -9,20 +9,27 @@ All `t`, `t_end`, `*_real` columns are Unix epoch seconds of the same host; `*_m
 | Wanted | Where it is today |
 |---|---|
 | Timestamp, route ID, tick number per tick | `<worker>/ticks.csv`: `route, tick, t_end` + ms columns `world_tick, carla_tick, sensor_wait, run_step, agent_total, apply_control, tree_tick, spectator, total` |
-| Worker ID, GPU assignment | directory name; `mk_workers.tsv` (`render_gpu`); first line of `<worker>/phases.jsonl` (`server_spawn`: CARLA GPU, port, command); policy server GPU = `srv_g<gpu>` whose `server.csv` holds the worker's `rid` |
+| Worker ID, GPU assignment | directory name; `mk_workers.tsv` (`render_gpu`); first line of `<worker>/phases.jsonl` (`server_spawn`: CARLA GPU, port, command); policy server GPU = `srv_g<gpu>` whose `server.csv` holds the worker's `rid`. In queue runs take route outcomes from `q_routes.tsv` and `q_run.json`, not from the route fields of `mk_workers.tsv` |
 | Distance along the route | **not logged** |
 | Sensor wait, total tick duration | `ticks.csv` (`sensor_wait`, `total`) |
 | GPU rendering time | **not logged**; `sensor_wait` (world tick → camera frame in the evaluator) is the only proxy |
 | Policy request / response timestamps | `<worker>/gen.csv`: `t0_real, t1_real, t0_mono, t1_mono, rtt_ms`, key `rid` = `<evaluator pid>-<route load>-<step>`; client-side segments of the same `rid` in `<worker>/seg.csv` (`seg, wall_ms, tcpu_ms`) |
-| Server queue time, batch size | `srv_g<g>/server.csv`, two rows per request (`prefill`, `done`) with the same `rid`: `t_rx, queue_ms, batch, recv_ms, unpk_ms, pre_ms, esend_ms, eng_ms, drv_ms, heads_ms, reply_ms`; engine side `srv_g<g>/engine.csv` (`rid` = `erid` of `server.csv`; `inflight`, `gen_ms`, `drv_ms`) |
+| Server queue time, batch size (see the three definitions below the table) | `srv_g<g>/server.csv`, two rows per request (`prefill`, `done`) with the same `rid`: `t_rx, queue_ms, batch, recv_ms, unpk_ms, pre_ms, esend_ms, eng_ms, drv_ms, heads_ms, reply_ms`; engine side `srv_g<g>/engine.csv` (`rid` = `erid` of `server.csv`; `inflight`, `gen_ms`, `drv_ms`) |
 | GPU execution time of the policy | **not separated**: `pre_ms` (vision + adaptors + copy to host), `eng_ms`, `heads_ms` are wall times of stages that include host work and waiting for the GPU |
 | Launch time, map load start / end, first tick | `launch_start.txt` (run start), `gate.tsv` (launch time of each worker and what released it), `<worker>/t_launch`, `<worker>/phases.jsonl` (one line per phase with epoch `t`: `start_rpc_ok`, `connect_ok`, `queue_claim`, `route_start`, `town_loaded`, `route_scenario_built`, `agent_setup`, `sensors_setup`, `drive_end`, `route_cleanup`), first row of `ticks.csv`; per-worker totals in `mk_workers.tsv`, per-route in `q_routes.tsv` |
 | Time since the previous launch | difference of consecutive `gate.tsv` rows |
-| CPU utilization | `samp/machine.csv` (host idle %, 1 s), `samp/procs.csv` (per process CPU seconds, run-queue delay, threads), `samp/carla_threads.csv`, `srv_pidstat.txt` (policy servers) |
+| CPU utilization | `samp/machine.csv` (host idle %, 1 s), `samp/procs.csv` (per process CPU seconds, run-queue delay, threads; mainly CARLA and evaluator processes), `samp/carla_threads.csv`, `srv_pidstat.txt` (policy front and engine processes) |
 | GPU utilization, memory | `dmon.txt` (`nvidia-smi dmon`, 1 s: busy %, power), `samp/gpu.csv` (busy %, memory, 1 s), `gpuq.csv` (clock, power, temperature) |
 
-Joining a tick to its policy call: by time (`gen.csv` `t0_real … t1_real` lies inside the tick that ends at `t_end`);
-`gen.csv` `step` restarts at every route load (`load` column).
+Three columns of `server.csv` are narrower than their names suggest (code: `sgl/scripts/simlingo_sgl_front_v2.py`):
+
+- `queue_ms` = from the front sending a request to the engine process reading it. Waiting inside the SGLang scheduler is not
+  in it; that part is inside `gen_ms` of the `done` row.
+- `batch` = number of requests in flight in the front when this one was submitted. It is not the batch size of a GPU forward pass.
+- `eng_ms` = wall time from the front sending to the engine until the reply is read (not GPU execution time).
+
+Joining a tick to its policy call: by time (`gen.csv` `t0_real … t1_real` lies inside the tick interval
+`t_end − total/1000 … t_end`); `gen.csv` `step` restarts at every route load (`load` column), so check `load` and `rid` too.
 
 ## Gaps, in the order we would close them
 

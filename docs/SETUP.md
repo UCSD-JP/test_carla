@@ -41,6 +41,7 @@ asks Jinpyo for read access and links the large directories (`carla0915`, `ckpt`
    `ckpt/simlingo/simlingo/checkpoints/epoch=013.ckpt/pytorch_model.pt`).
 5. **Merged language model for the engine** (CPU only):
    `cd b2d/simlingo && CUDA_VISIBLE_DEVICES="" <prefix>/conda_envs/simlingo/bin/python ../sgl/scripts/merge_lora.py <CKPT> ../sgl/qwen2_simlingo_merged ../sgl/qwen2_simlingo_merged_fp32`
+   with `<CKPT>` = `<prefix>/b2d/ckpt/simlingo/simlingo/checkpoints/epoch=013.ckpt/pytorch_model.pt`.
 6. **Engine environment.** Base env `conda_envs/vllm` with `sglang==0.5.8.post1`, `torch==2.9.1`, `transformers==4.57.1`
    (reference `setup/freeze/sglang_base_conda_env.txt`; the install commands of this env were not recorded). Then
    `bash sgl/scripts/make_overlay.sh`: a venv on top of it with a patched copy of the SGLang package (what each patch does is in
@@ -49,8 +50,13 @@ asks Jinpyo for read access and links the large directories (`carla0915`, `ckpt`
    Runs use `CARLA_GDB=3`: CARLA starts under gdb so that a crash leaves a stack in `carla.log`.
 8. **Derived pieces.** `PY=<prefix>/conda_envs/simlingo/bin/python bash setup/build_local.sh` builds the patched CARLA tree,
    the evaluator copy `run/inst`, the single-route file and the 220-route queue, and prints the md5 of the patched CARLA binary
-   and of the queue next to ours.
+   and of the queue next to ours (compare by eye; it does not stop on a mismatch). It also adds the `import time` line that
+   `run/tools/patch_inst.py` needs in `scenario_manager.py` and does not add itself.
 9. System tools used by the driver: `nvidia-smi`, `pidstat` (sysstat), GNU coreutils.
+
+Not part of a fresh install: the parity gate of the driver (`GATE=1`) replays 30 recorded policy inputs from
+`results/2026-11-24w/dump` (70 MB, recorded on our machine, not in this repository). The launchers here pass `GATE=0`, and the
+`cbat_w3.sh` of this repository asks for the dump only when `GATE=1` (one line changed against the file we ran).
 
 ## What was checked, and what was not
 

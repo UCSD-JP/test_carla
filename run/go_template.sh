@@ -11,14 +11,15 @@
 #   K    = number of workers (one worker = one evaluator process + one CARLA server)
 #   kind = one  : route 25378 twice, cut at 300 ticks
 #          cut  : 220-route queue, stopped QDL s (default 660) after the last launch -> ticks/s while all workers run (run/cut_sum.py)
-#          full : 220-route queue to its natural end -> makespan and Driving Score (sgl/scripts/q_summary.py, analysis/q_scores_1216.py)
+#          full : 220-route queue to its natural end -> makespan and Driving Score (sgl/scripts/q_summary.py, analysis/q_scores_1216.py);
+#                 deadline QFULL s after the last launch (default 13500; our 2P2R-24 run took 11,813 s in all), and the window must hold it
 # Example (same worker count in both layouts, cut runs):
 #   WS='2027-01-05 20:00' WE='2027-01-06 04:00' DAY=2027-01-05 bash run/go_template.sh first c24:0:C:24:cut d24:0:D:24:cut
 # One cbat_w3.sh call per SPEC, one at a time, in the order given. FAIL_MAX=1: a cut run ends FAILED_TIMEOUT by design, no retry.
 set -u; export TZ=America/Los_Angeles
 LOG=${1:?log name}; shift
 B=/data/users/jinpyo/b2d; SGL=$B/sgl/scripts; DAY=${DAY:?result day}; F=$B/results/$DAY; mkdir -p $F
-WS=${WS:?window start}; WE=${WE:?window end}; QDL=${QDL:-660}; Q220=${Q220:-$B/queue220}
+WS=${WS:?window start}; WE=${WE:?window end}; QDL=${QDL:-660}; QFULL=${QFULL:-13500}; Q220=${Q220:-$B/queue220}
 now(){ date +%s; }
 [ $(now) -ge $(date -d "$WS" +%s) ] && [ $(now) -lt $(( $(date -d "$WE" +%s) - 2400 )) ] || { echo "outside the window for new work"; exit 1; }
 [ -e $F/$LOG.out ] && { echo "$F/$LOG.out exists"; exit 1; }
@@ -34,7 +35,7 @@ chain(){
     case $kind in
       one)  x="MODE=mk REPS=2 MAXT=300 STAG=12";;
       cut)  x="MODE=mk REPS=1 MAXT=0 STAG=12 QDIR=$Q220 Q_DL=$QDL";;
-      full) x="MODE=mk REPS=1 MAXT=0 STAG=12 QDIR=$Q220 Q_DL=9000";;
+      full) x="MODE=mk REPS=1 MAXT=0 STAG=12 QDIR=$Q220 Q_DL=$QFULL";;
       *) echo "skip $s: kind"; continue;; esac
     echo "$(date '+%F %T %Z') $name start: B2D_NO_RENDER=$nr ORDER=$ord K=$K $kind"
     env ${XENV:-} B2D_NO_RENDER=$nr B2D_NO_LANG=fixed CARLA_GDB=3 RES_DAY=$DAY TAG=$name WIN_START="$WS" WIN_END="$WE" EXPECT_GOV=schedutil K=$K FAIL_MAX=1 \
