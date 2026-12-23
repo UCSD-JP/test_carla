@@ -7,6 +7,14 @@ should render and policy work be placed on the GPUs.
 Experiment scripts, not a product: they guard against the failures that stop a run, nothing more. Paths are absolute
 (`/data/users/jinpyo/...`); `setup/relocate.sh` rewrites the prefix.
 
+## Latest results
+
+- 12-20 profile (nsys + py-spy, 1P3R-24 vs 4(P+R)-24): `docs/RESULTS_1220.md`. Short version: at 1P3R-24 the three render
+  GPUs are 99 % busy in the graphics engine with SMs ~3 % active, and a second policy front does not raise ticks/s; at
+  4(P+R)-24 graphics and compute warps rarely appear in the same sample (under 3 %) and the policy prefill takes ~80 ms
+  instead of ~20 ms. Whether graphics and CUDA can overlap at all is the first planned experiment.
+- Next experiments: `docs/RENDER_POLICY_OVERLAP_PLAN.md`.
+
 ## Names
 
 One **worker** = one evaluator process + one CARLA server driving one route at a time. P = a GPU that runs a policy server,
@@ -48,13 +56,13 @@ Details the figures leave out: before each SPEC the launcher waits up to 120 s f
 
 | Path | Content |
 |---|---|
-| `sgl/scripts/` | run driver `cbat_w3.sh` (generated: `cbat_e.sh` → `mk_cbat_w2.py` → `mk_cbat_w3.py`), policy server (SGLang engine `sgl_engine.py` + front `simlingo_sgl_front_v2.py`), SGLang patches, route queue, summaries |
-| `run/` | launchers (`go_12*.sh` as run; `go_template.sh` for new windows), evaluator client `agents/simlingo_batch_client_v4.py`, evaluator patch `tools/patch_inst.py`, render-only loop `fr_*.py`, TFv6 scripts `tf6_*` |
-| `analysis/` | CARLA binary patch, score comparison, fixed-route queue |
+| `sgl/scripts/` | run driver `cbat_w3.sh` (generated: `cbat_e.sh` → `mk_cbat_w2.py` → `mk_cbat_w3.py`), policy server (SGLang engine `sgl_engine.py` + front `simlingo_sgl_front_v2.py`, NVTX ranges with `B2D_NVTX=1`), SGLang patches (`patch_sglang_nvtx.py` for the scheduler NVTX range), two-front driver `cbat_w3f.sh`, route queue, summaries |
+| `run/` | launchers (`go_12*.sh` as run; `go_template.sh` for new windows; `prof_f.sh` + `prof_sched.sh` = 12-20 profiling launcher), evaluator client `agents/simlingo_batch_client_v4.py`, evaluator patch `tools/patch_inst.py`, render-only loop `fr_*.py`, TFv6 scripts `tf6_*` |
+| `analysis/` | CARLA binary patch, score comparison, fixed-route queue; `analysis/prof/` = scripts for the 12-20 nsys / py-spy profile |
 | `carla_gdb3/` | CARLA start wrapper that runs the server under gdb and prints stacks on a crash |
 | `patches/` | our one change to the SimLingo checkout |
 | `setup/` | `build_local.sh` (builds what git does not carry), `relocate.sh`, environment freeze lists, install scripts as run, reference queue order |
-| `docs/` | `SETUP.md` → `BASELINE.md` → `LOGS.md` |
+| `docs/` | `SETUP.md` → `BASELINE.md` → `LOGS.md` → `RESULTS_1220.md` (profile: where the time goes at 24 workers) → `RENDER_POLICY_OVERLAP_PLAN.md` (next experiments) |
 
 ## Prerequisites
 

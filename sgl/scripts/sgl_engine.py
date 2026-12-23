@@ -17,6 +17,8 @@ def main():
     MODEL, SOCK, LOG = sys.argv[1:4]
     os.environ.setdefault("SGL_HS_LAST_N", "30")
     NQ = int(os.environ["SGL_HS_LAST_N"])
+    NV = os.environ.get("B2D_NVTX") == "1"   # 12-20: NVTX start/end ranges per request (async, may overlap)
+    RS = torch.cuda.nvtx.range_start if NV else (lambda *a: None); RE = torch.cuda.nvtx.range_end if NV else (lambda *a: None)
     import sglang as sgl
     from safetensors import safe_open
     from multiprocessing.connection import Listener
@@ -46,7 +48,7 @@ def main():
 
     async def handle(conn, clock, msg):
         rid = msg["rid"]; t_recv = time.monotonic(); inflight[0] += 1; n0 = inflight[0]
-        out = dict(rid=rid, ok=False, t_recv=t_recv)
+        out = dict(rid=rid, ok=False, t_recv=t_recv); r_req = RS("e_req rid=%d" % rid)
         try:
             emb, drv = msg["emb"].float(), msg["drv"].float()
             lang = msg.get("lang", True)
@@ -60,7 +62,7 @@ def main():
             else:  # 12-15 lang=False: driving forward on [prompt, driving queries]. Not an official or trained input (timing diagnosis only)
                 t_gen = time.monotonic(); ids = []; fin = {"type": "nolang"}
             x = torch.cat([emb, E[torch.tensor(ids, dtype=torch.long)], drv], 0)
-            o2 = await agen(x, dict(temperature=0.0, max_new_tokens=1), hs=True)
+            r_drv = RS("e_drv rid=%d" % rid); o2 = await agen(x, dict(temperature=0.0, max_new_tokens=1), hs=True); RE(r_drv) if NV else None
             t_drv = time.monotonic()
             hs = torch.tensor(o2["meta_info"]["hidden_states"][0])
             if hs.dim() != 2 or hs.shape[0] != NQ or drv.shape[0] != NQ:
@@ -70,6 +72,7 @@ def main():
             out["err"] = traceback.format_exc(); print(out["err"], flush=True)
         inflight[0] -= 1
         with clock: wsend(conn, out)
+        if NV: RE(r_req)
         with wl:
             w.writerow([rid, round(t_recv, 4), round((out.get("t_gen", t_recv) - t_recv) * 1e3, 2),
                         round((out.get("t_drv", t_recv) - out.get("t_gen", t_recv)) * 1e3, 2), msg["emb"].shape[0],

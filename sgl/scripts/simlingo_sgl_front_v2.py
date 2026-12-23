@@ -23,6 +23,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "run", "agents"))
 from sgl_common import load_model, prefill, heads, connect, wsend, wrecv
 from model_mode import log_mode, set_threads
+if os.environ.get("B2D_NVTX") == "1":   # 12-20: NVTX ranges for the window-1 nsys profile
+    NP, NQ_ = torch.cuda.nvtx.range_push, torch.cuda.nvtx.range_pop
+else:
+    NP = NQ_ = lambda *a: None
 
 CKPT, SOCK, LOG, ESOCK = sys.argv[1:5]
 if os.environ.get("B2D_MODEL_MODE") != "eval": sys.exit("[sgl_front] needs B2D_MODEL_MODE=eval (merged LoRA = eval state)")
@@ -61,15 +65,15 @@ def finish(msg, t_e0, t_rx):
         with lock:
             if r["conn"] in conns: conns.remove(r["conn"])
         waiting.discard(r["conn"]); r["conn"].close(); return
-    wps, rt = heads(m, msg["feats"], dev)
+    NP("f_heads"); wps, rt = heads(m, msg["feats"], dev); NQ_()
     ids = msg["ids"]; lang = m.tokenizer.batch_decode([ids], skip_special_tokens=True)
     gen_ms = (msg["t_gen"] - msg["t_recv"]) * 1e3; drv_ms = (msg["t_drv"] - msg["t_gen"]) * 1e3
     eng_ms = (time.monotonic() - r["t_send"]) * 1e3; queue_ms = (msg["t_recv"] - r["t_send"]) * 1e3
     out = (wps, rt, lang, dict(gen_ms=gen_ms, toks=ids, in_len=r["in_len"], batch_max=r["inflight"], drv_batch=1, rid=r["crid"]))
-    t_s = time.perf_counter()
+    t_s = time.perf_counter(); NP("f_reply")
     try: r["conn"].send_bytes(pickle.dumps(out))
     except (BrokenPipeError, EOFError, OSError): pass
-    t_d = time.perf_counter(); waiting.discard(r["conn"])
+    NQ_(); t_d = time.perf_counter(); waiting.discard(r["conn"])
     w.writerow([round(time.time(), 3), "done", r["inflight"], r["in_len"], len(ids), round(gen_ms, 2), 1, round(time.monotonic(), 4),
                 round(drv_ms, 2), round(eng_ms, 2), round(queue_ms, 2),
                 r["crid"], msg["rid"], "", "", "", "", ms(t_h, t_s), ms(t_s, t_d), ms(t_e0, t_h), round(t_rx, 4)]); f.flush()
@@ -83,25 +87,29 @@ while True:
     ready = wait(cs + [econn], timeout=0.05)
     for c in ready:
         if c is econn:
-            try: t_e0 = time.perf_counter(); em = wrecv(econn); finish(em, t_e0, time.monotonic())
+            try: t_e0 = time.perf_counter(); NP("f_erecv"); em = wrecv(econn); NQ_(); finish(em, t_e0, time.monotonic())
             except (EOFError, OSError): sys.exit("[sgl_front] engine connection lost")
             continue
-        t_r0 = time.perf_counter()
+        t_r0 = time.perf_counter(); NP("f_recv")
         try: raw = c.recv_bytes()
         except (EOFError, OSError):
+            NQ_()
             with lock: conns.remove(c)
             continue
+        NQ_()
         t_r1 = time.perf_counter(); di = pickle.loads(raw); crid = ""; lang = True
         if isinstance(di, dict) and "rid" in di: crid, lang, di = di["rid"], di.get("lang", True), di["x"]  # 12-15: True generate | "fixed" append ANS + EOS | False nothing
         nreq += 1; t_p = time.perf_counter()
-        try: emb, drv, in_len, dropped = prefill(m, di, dev); torch.cuda.synchronize()
+        NP("f_prefill")
+        try: emb, drv, in_len, dropped = prefill(m, di, dev); torch.cuda.synchronize(); NQ_()
         except Exception:
+            NQ_()
             traceback.print_exc(); print("[sgl_front] prefill failed; dropping this client", flush=True)
             with lock: conns.remove(c)
             c.close(); continue
         if dropped: print(f"[sgl_front] note: {dropped} masked prompt positions dropped", flush=True)
         t_q = time.perf_counter()
         rid += 1; pending[rid] = dict(conn=c, in_len=in_len, inflight=len(pending) + 1, t_send=time.monotonic(), crid=crid)
-        wsend(econn, dict(rid=rid, emb=emb, drv=drv, lang=("fixed" if lang == "fixed" else bool(lang)), ans=ANS)); waiting.add(c); t_w = time.perf_counter()
+        NP("f_esend"); wsend(econn, dict(rid=rid, emb=emb, drv=drv, lang=("fixed" if lang == "fixed" else bool(lang)), ans=ANS)); NQ_(); waiting.add(c); t_w = time.perf_counter()
         w.writerow([round(time.time(), 3), "prefill", len(pending), in_len, "", round((t_w - t_p) * 1e3, 2), "",
                     round(time.monotonic(), 4), "", "", "", crid, rid, ms(t_r0, t_r1), ms(t_r1, t_p), ms(t_p, t_q), ms(t_q, t_w), "", "", "", ""])

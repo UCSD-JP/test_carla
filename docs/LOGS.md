@@ -31,6 +31,15 @@ Three columns of `server.csv` are narrower than their names suggest (code: `sgl/
 Joining a tick to its policy call: by time (`gen.csv` `t0_real … t1_real` lies inside the tick interval
 `t_end − total/1000 … t_end`); `gen.csv` `step` restarts at every route load (`load` column), so check `load` and `rid` too.
 
+## Profiling runs (12-20, `run/prof_f.sh`)
+
+These add, per run, under `prof/`: nsys reports of the GPU-2 policy engine and front (CUDA + NVTX ranges with `B2D_NVTX=1`:
+front `f_recv`, `f_prefill`, `f_esend`, `f_erecv`, `f_heads`, `f_reply`; engine `e_req rid=N`, `e_drv rid=N`; scheduler
+`b2d <MODE> bs=<n>` per forward batch) and of one CARLA (Vulkan + OS runtime), each with 10 kHz GPU metrics of its GPU;
+perf data of one policy process and one CARLA; `pidstat_t.txt` (policy server threads). py-spy: `srv_g<g>/spy_engine.txt`,
+`<worker>/spy_client.txt`. Analysis scripts: `analysis/prof/`. The NVTX ranges and GPU metrics partly close gaps 2 and 3
+below for profiled runs (kernel time per front stage, GPU state per 100 µs), not for normal runs.
+
 ## Gaps, in the order we would close them
 
 1. Distance along the route: the evaluator has the ego transform and the route at every tick; one more column in the per-tick
